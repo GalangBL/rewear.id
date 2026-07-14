@@ -1,0 +1,140 @@
+// ============================================
+// Prisma Schema untuk ReWear.id
+// Database: SQLite (tidak perlu MySQL/XAMPP)
+// ============================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  // File database SQLite disimpan di prisma/dev.db
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// Model Category - Kategori Produk
+// Contoh: Kaos, Kemeja, Jaket, Celana, dll
+// ============================================
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+
+  // Relasi: satu kategori bisa memiliki banyak produk
+  products Product[]
+}
+
+// ============================================
+// Model Product - Data Produk Thrift
+// ============================================
+model Product {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String
+  price       Float
+  image       String   // URL gambar produk
+  size        String   // Ukuran: XS, S, M, L, XL, XXL
+  condition   String   // Kondisi: Baru, Sangat Baik, Baik, Cukup
+  stock       Int      @default(1)
+  
+  // Relasi ke kategori
+  categoryId  Int
+  category    Category @relation(fields: [categoryId], references: [id])
+  
+  createdAt   DateTime @default(now())
+
+  // Relasi ke wishlist dan cart item
+  wishlistItems WishlistItem[]
+  cartItems     CartItem[]
+}
+
+// ============================================
+// Model Wishlist - Daftar Produk Favorit
+// ============================================
+model Wishlist {
+  id    Int    @id @default(autoincrement())
+  
+  // Satu wishlist bisa berisi banyak produk
+  items WishlistItem[]
+}
+
+// ============================================
+// Model WishlistItem - Item dalam Wishlist
+// ============================================
+model WishlistItem {
+  id         Int      @id @default(autoincrement())
+  
+  // Relasi ke wishlist
+  wishlistId Int
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id])
+  
+  // Relasi ke produk
+  productId  Int
+  product    Product  @relation(fields: [productId], references: [id])
+
+  // Satu produk hanya bisa ada sekali dalam satu wishlist
+  @@unique([wishlistId, productId])
+}
+
+// ============================================
+// Model Cart - Keranjang Belanja
+// ============================================
+model Cart {
+  id    Int        @id @default(autoincrement())
+  items CartItem[]
+}
+
+// ============================================
+// Model CartItem - Item dalam Keranjang
+// ============================================
+model CartItem {
+  id       Int  @id @default(autoincrement())
+  quantity Int  @default(1)
+  
+  // Relasi ke keranjang
+  cartId   Int
+  cart     Cart    @relation(fields: [cartId], references: [id])
+  
+  // Relasi ke produk
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+
+  // Satu produk hanya bisa ada sekali dalam satu keranjang
+  @@unique([cartId, productId])
+}
+
+// ============================================
+// Model Order - Data Pesanan Checkout
+// Menyimpan semua pesanan yang masuk
+// ============================================
+model Order {
+  id                Int      @id @default(autoincrement())
+  nomorPesanan      String   @unique  // Contoh: RW-20241215-1234
+  
+  // Data penerima
+  nama              String
+  telepon           String
+  alamat            String
+  kota              String
+  kodePos           String
+  catatan           String   @default("")
+  
+  // Pengiriman & pembayaran
+  metodePengiriman  String   // "reguler" atau "express"
+  totalHarga        Float
+  ongkir            Float    @default(0)
+  
+  // Status pesanan: pending, diproses, dikirim, selesai
+  status            String   @default("pending")
+  
+  // Payment Midtrans
+  paymentStatus     String   @default("unpaid")  // unpaid, paid, failed, expired
+  midtransOrderId   String?  @unique
+  snapToken         String?
+  
+  // Detail item disimpan sebagai JSON string
+  itemsJson         String
+  
+  createdAt         DateTime @default(now())
+}
